@@ -1,0 +1,746 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ShipYard Control — Inventory Dashboard</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:            #e8e9ec;
+      --surface:       #f2f3f5;
+      --surface2:      #ffffff;
+      --border:        rgba(0,0,0,0.08);
+      --border-strong: rgba(0,0,0,0.14);
+      --text:          #1a1d23;
+      --text-muted:    #6b7280;
+      --text-dim:      #9ca3af;
+      --green:         #16a34a;
+      --green-bg:      #dcfce7;
+      --red:           #dc2626;
+      --red-bg:        #fee2e2;
+      --red-pulse:     rgba(220,38,38,0.25);
+      --blue:          #2563eb;
+      --blue-bg:       #dbeafe;
+      --amber:         #d97706;
+      --amber-bg:      #fef3c7;
+      --purple:        #7c3aed;
+      --purple-bg:     #ede9fe;
+      --radius:        10px;
+      --radius-sm:     6px;
+      --nav-h:         60px;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      min-height: 100vh;
+    }
+
+    /* ── TOPBAR ────────────────────────────────────────────── */
+    .topbar {
+      height: var(--nav-h);
+      background: var(--surface2);
+      border-bottom: 1px solid var(--border);
+      padding: 0 1.5rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      position: sticky;
+      top: 0;
+      z-index: 100;
+    }
+
+    .logo {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .logo-mark {
+      width: 36px; height: 36px;
+      background: var(--text);
+      border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      flex-shrink: 0;
+    }
+    .logo-mark svg { width: 18px; height: 18px; }
+    .logo-text-wrap { display: flex; flex-direction: column; }
+    .logo-name { font-size: 14px; font-weight: 700; letter-spacing: -0.2px; color: var(--text); line-height: 1.2; }
+    .logo-sub  { font-size: 10px; color: var(--text-dim); text-transform: uppercase; letter-spacing: 0.6px; }
+
+    /* Circle icon buttons in nav */
+    .nav-actions { display: flex; align-items: center; gap: 8px; }
+    .nav-btn {
+      width: 36px; height: 36px;
+      border-radius: 50%;
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      display: flex; align-items: center; justify-content: center;
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s;
+      flex-shrink: 0;
+    }
+    .nav-btn:hover { background: var(--bg); border-color: var(--border-strong); }
+    .nav-btn svg { width: 16px; height: 16px; stroke: var(--text-muted); fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+
+    .status-chip {
+      display: flex; align-items: center; gap: 6px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 4px 10px 4px 8px;
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+    .live-dot {
+      width: 7px; height: 7px;
+      border-radius: 50%;
+      background: var(--green);
+      flex-shrink: 0;
+    }
+    .live-dot.pulse { animation: livePulse 2s infinite; }
+    @keyframes livePulse { 0%,100%{opacity:1} 50%{opacity:0.35} }
+
+    /* ── PAGE LAYOUT ──────────────────────────────────────── */
+    .page { padding: 1.5rem; max-width: 1400px; margin: 0 auto; }
+
+    /* ── SECTION LABEL ─────────────────────────────────────── */
+    .section-label {
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.9px;
+      color: var(--text-dim);
+      margin-bottom: 10px;
+    }
+
+    /* ── STATS SECTION ─────────────────────────────────────── */
+    .section-stats { margin-bottom: 1.75rem; }
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+      gap: 10px;
+    }
+    .stat-card {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1rem 1.1rem;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .stat-header {
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    .stat-title { font-size: 11px; color: var(--text-muted); font-weight: 500; }
+    .stat-icon {
+      width: 28px; height: 28px;
+      border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      flex-shrink: 0;
+    }
+    .stat-icon svg { width: 14px; height: 14px; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+    .stat-icon.green  { background: var(--green-bg);  } .stat-icon.green  svg { stroke: var(--green); }
+    .stat-icon.red    { background: var(--red-bg);    } .stat-icon.red    svg { stroke: var(--red); }
+    .stat-icon.blue   { background: var(--blue-bg);   } .stat-icon.blue   svg { stroke: var(--blue); }
+    .stat-icon.amber  { background: var(--amber-bg);  } .stat-icon.amber  svg { stroke: var(--amber); }
+    .stat-icon.purple { background: var(--purple-bg); } .stat-icon.purple svg { stroke: var(--purple); }
+    .stat-val {
+      font-size: 26px; font-weight: 700; letter-spacing: -1px; color: var(--text);
+    }
+    .stat-val.c-green  { color: var(--green); }
+    .stat-val.c-red    { color: var(--red); }
+    .stat-val.c-blue   { color: var(--blue); }
+    .stat-val.c-amber  { color: var(--amber); }
+    .stat-val.c-purple { color: var(--purple); }
+    .stat-sub { font-size: 11px; color: var(--text-dim); }
+
+    /* ── CONTROLS SECTION ─────────────────────────────────── */
+    .section-controls { margin-bottom: 1.25rem; }
+    .controls-row {
+      display: flex; gap: 10px; align-items: center; flex-wrap: wrap;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 0.75rem 1rem;
+    }
+    .search-wrap {
+      position: relative;
+      flex: 1;
+      min-width: 200px;
+      max-width: 320px;
+    }
+    .search-icon {
+      position: absolute; left: 10px; top: 50%; transform: translateY(-50%);
+      pointer-events: none;
+    }
+    .search-icon svg { width: 14px; height: 14px; stroke: var(--text-dim); fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+    .search-input {
+      width: 100%;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      color: var(--text);
+      font-size: 13px;
+      padding: 7px 10px 7px 32px;
+      outline: none;
+      transition: border-color 0.15s;
+    }
+    .search-input:focus { border-color: var(--blue); }
+    .search-input::placeholder { color: var(--text-dim); }
+
+    .divider-v { width: 1px; height: 24px; background: var(--border); flex-shrink: 0; }
+
+    .filter-pills { display: flex; gap: 6px; flex-wrap: wrap; }
+    .pill {
+      font-size: 12px;
+      padding: 5px 13px;
+      border-radius: 20px;
+      border: 1px solid var(--border-strong);
+      background: transparent;
+      color: var(--text-muted);
+      cursor: pointer;
+      transition: all 0.15s;
+      white-space: nowrap;
+      font-weight: 500;
+    }
+    .pill:hover { background: var(--bg); color: var(--text); }
+    .pill.active { background: var(--text); border-color: var(--text); color: #fff; }
+    .pill.alert-pill.active { background: var(--red); border-color: var(--red); color: #fff; }
+
+    .sort-select {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      color: var(--text-muted);
+      font-size: 12px;
+      padding: 7px 10px;
+      outline: none;
+      cursor: pointer;
+      font-weight: 500;
+    }
+
+    /* ── SHIPS SECTION ─────────────────────────────────────── */
+    .section-ships { }
+    .ships-header {
+      display: flex; align-items: center; justify-content: space-between;
+      margin-bottom: 10px;
+    }
+    .count-line { font-size: 12px; color: var(--text-dim); }
+
+    .ship-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+      gap: 12px;
+    }
+
+    /* ── SHIP CARD ─────────────────────────────────────────── */
+    .ship-card {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1.1rem 1.2rem;
+      position: relative;
+      transition: box-shadow 0.15s, transform 0.15s;
+    }
+    .ship-card:hover { box-shadow: 0 2px 8px rgba(0,0,0,0.08); transform: translateY(-1px); }
+
+    /* Top accent stripe */
+    .ship-card::before {
+      content: '';
+      position: absolute;
+      top: 0; left: 16px; right: 16px;
+      height: 2px;
+      background: var(--border);
+      border-radius: 0 0 2px 2px;
+    }
+    .ship-card.normal::before { background: linear-gradient(90deg, var(--blue), var(--purple)); }
+
+    /* CRITICAL */
+    .ship-card.critical {
+      border-color: var(--red);
+      animation: critPulse 1s ease-in-out infinite;
+    }
+    .ship-card.critical::before { background: var(--red); }
+    @keyframes critPulse {
+      0%,100% { box-shadow: 0 0 0 0 var(--red-pulse); }
+      50%      { box-shadow: 0 0 0 6px transparent; }
+    }
+
+    .alert-badge {
+      position: absolute; top: 10px; right: 10px;
+      background: var(--red-bg);
+      border: 1px solid var(--red);
+      color: var(--red);
+      font-size: 10px; font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 20px;
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+      display: flex; align-items: center; gap: 4px;
+    }
+    .alert-badge svg { width: 10px; height: 10px; stroke: var(--red); fill: none; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
+
+    .ship-header { margin-bottom: 10px; padding-right: 72px; }
+    .ship-name { font-size: 14px; font-weight: 700; color: var(--text); margin-bottom: 2px; }
+    .ship-id   { font-size: 11px; color: var(--text-dim); font-family: 'Courier New', monospace; }
+
+    .tags { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 10px; }
+    .tag {
+      font-size: 10px; font-weight: 700;
+      padding: 2px 8px; border-radius: 4px;
+      text-transform: uppercase; letter-spacing: 0.4px;
+      border: 1px solid transparent;
+    }
+    .tag-plasma { background: var(--red-bg);    color: var(--red);    border-color: rgba(220,38,38,0.2); }
+    .tag-ion    { background: var(--blue-bg);   color: var(--blue);   border-color: rgba(37,99,235,0.2); }
+    .tag-warp   { background: var(--green-bg);  color: var(--green);  border-color: rgba(22,163,74,0.2); }
+    .tag-dark   { background: var(--purple-bg); color: var(--purple); border-color: rgba(124,58,237,0.2); }
+    .tag-other  { background: var(--bg); color: var(--text-muted); border-color: var(--border); }
+    .tag-active { background: var(--green-bg);  color: var(--green);  border-color: rgba(22,163,74,0.2); }
+    .tag-docked { background: var(--amber-bg);  color: var(--amber);  border-color: rgba(217,119,6,0.2); }
+
+    .stats-mini {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 8px;
+      margin-bottom: 10px;
+    }
+    .mini-label { font-size: 10px; color: var(--text-dim); text-transform: uppercase; letter-spacing: 0.4px; margin-bottom: 2px; }
+    .mini-val   { font-size: 13px; font-weight: 700; color: var(--text); }
+    .mini-val.danger { color: var(--red); }
+
+    .cap-bar-wrap { }
+    .cap-bar-header {
+      display: flex; justify-content: space-between;
+      font-size: 10px; color: var(--text-dim); margin-bottom: 4px;
+    }
+    .cap-bar-bg { height: 3px; background: var(--bg); border-radius: 2px; overflow: hidden; }
+    .cap-bar-fill { height: 100%; border-radius: 2px; background: var(--green); transition: width 0.4s; }
+    .cap-bar-fill.over { background: var(--red); }
+
+    /* ── EMPTY / LOADING / ERROR ───────────────────────────── */
+    .state-box {
+      grid-column: 1/-1;
+      text-align: center; padding: 4rem 2rem;
+      color: var(--text-muted);
+    }
+    .state-icon {
+      width: 48px; height: 48px;
+      border-radius: 50%;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: center;
+      margin: 0 auto 1rem;
+    }
+    .state-icon svg { width: 22px; height: 22px; stroke: var(--text-dim); fill: none; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+    .state-box p { font-size: 13px; }
+
+    .spinner {
+      width: 32px; height: 32px;
+      border: 2px solid var(--border-strong);
+      border-top-color: var(--blue);
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+      margin: 0 auto 1rem;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .error-msg {
+      background: var(--red-bg);
+      border: 1px solid rgba(220,38,38,0.2);
+      border-radius: var(--radius);
+      padding: 0.9rem 1.1rem;
+      font-size: 13px; color: var(--red);
+      margin-bottom: 1rem; text-align: left;
+    }
+    .demo-banner {
+      background: var(--amber-bg);
+      border: 1px solid rgba(217,119,6,0.25);
+      border-radius: var(--radius-sm);
+      padding: 0.55rem 1rem;
+      font-size: 12px; color: var(--amber);
+      margin-bottom: 1.25rem;
+      display: none;
+    }
+
+    @media (max-width: 600px) {
+      .page { padding: 1rem; }
+      .topbar { padding: 0 1rem; }
+      .controls-row { flex-direction: column; align-items: flex-start; }
+      .divider-v { display: none; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- ═══ TOP BAR ═══════════════════════════════════════════════════════════ -->
+<header class="topbar">
+  <div class="logo">
+    <div class="logo-mark">
+      <!-- Rocket icon -->
+      <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M12 2C12 2 17 6 17 12L12 22L7 12C7 6 12 2 12 2Z"/>
+        <circle cx="12" cy="11" r="2"/>
+      </svg>
+    </div>
+    <div class="logo-text-wrap">
+      <span class="logo-name">ShipYard Control</span>
+      <span class="logo-sub">Fleet Management System</span>
+    </div>
+  </div>
+
+  <div class="nav-actions">
+    <!-- Search button -->
+    <button class="nav-btn" title="Search" onclick="document.getElementById('searchBox').focus()">
+      <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><line x1="16.5" y1="16.5" x2="21" y2="21"/></svg>
+    </button>
+    <!-- Filter button -->
+    <button class="nav-btn" title="Filters">
+      <svg viewBox="0 0 24 24"><line x1="4" y1="6" x2="20" y2="6"/><line x1="7" y1="12" x2="17" y2="12"/><line x1="10" y1="18" x2="14" y2="18"/></svg>
+    </button>
+    <!-- Refresh button -->
+    <button class="nav-btn" title="Refresh" onclick="location.reload()">
+      <svg viewBox="0 0 24 24"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+    </button>
+    <!-- Settings button -->
+    <button class="nav-btn" title="Settings">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+    </button>
+
+    <div class="status-chip">
+      <div class="live-dot pulse" id="liveDot"></div>
+      <span id="liveLabel">Connecting...</span>
+    </div>
+  </div>
+</header>
+
+<!-- ═══ PAGE ══════════════════════════════════════════════════════════════ -->
+<main class="page">
+
+  <div class="demo-banner" id="demoBanner">
+    Demo mode — API blocked by CORS in browser sandbox. Deploy locally or on GitHub Pages to fetch real data.
+  </div>
+
+  <!-- SECTION: Overview Stats -->
+  <section class="section-stats">
+    <p class="section-label">Overview</p>
+    <div class="stats-grid">
+
+      <div class="stat-card">
+        <div class="stat-header">
+          <span class="stat-title">Total Ships</span>
+          <div class="stat-icon green">
+            <svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+          </div>
+        </div>
+        <div class="stat-val c-green" id="s-total">—</div>
+        <div class="stat-sub">vessels in fleet</div>
+      </div>
+
+      <div class="stat-card">
+        <div class="stat-header">
+          <span class="stat-title">Critical Alerts</span>
+          <div class="stat-icon red">
+            <svg viewBox="0 0 24 24"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+          </div>
+        </div>
+        <div class="stat-val c-red" id="s-critical">—</div>
+        <div class="stat-sub">plasma + capacity &gt; 100</div>
+      </div>
+
+      <div class="stat-card">
+        <div class="stat-header">
+          <span class="stat-title">Avg Capacity</span>
+          <div class="stat-icon blue">
+            <svg viewBox="0 0 24 24"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+          </div>
+        </div>
+        <div class="stat-val c-blue" id="s-avg">—</div>
+        <div class="stat-sub">units per ship</div>
+      </div>
+
+      <div class="stat-card">
+        <div class="stat-header">
+          <span class="stat-title">Plasma Cores</span>
+          <div class="stat-icon amber">
+            <svg viewBox="0 0 24 24"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+          </div>
+        </div>
+        <div class="stat-val c-amber" id="s-plasma">—</div>
+        <div class="stat-sub">engine type detected</div>
+      </div>
+
+      <div class="stat-card">
+        <div class="stat-header">
+          <span class="stat-title">Active Ships</span>
+          <div class="stat-icon purple">
+            <svg viewBox="0 0 24 24"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+          </div>
+        </div>
+        <div class="stat-val" id="s-active">—</div>
+        <div class="stat-sub">operational now</div>
+      </div>
+
+    </div>
+  </section>
+
+  <!-- SECTION: Filters & Search -->
+  <section class="section-controls">
+    <p class="section-label">Filters</p>
+    <div class="controls-row">
+      <div class="search-wrap">
+        <div class="search-icon">
+          <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><line x1="16.5" y1="16.5" x2="21" y2="21"/></svg>
+        </div>
+        <input class="search-input" type="text" id="searchBox" placeholder="Search by name, origin, core type..." oninput="renderShips()" />
+      </div>
+
+      <div class="divider-v"></div>
+
+      <div class="filter-pills">
+        <button class="pill active"      onclick="setFilter('all',this)">All ships</button>
+        <button class="pill alert-pill"  onclick="setFilter('critical',this)">Alerts only</button>
+        <button class="pill"             onclick="setFilter('plasma',this)">Plasma core</button>
+        <button class="pill"             onclick="setFilter('high',this)">Capacity &gt; 100</button>
+        <button class="pill"             onclick="setFilter('active',this)">Active</button>
+      </div>
+
+      <div class="divider-v"></div>
+
+      <select class="sort-select" id="sortSel" onchange="renderShips()">
+        <option value="critical">Alerts first</option>
+        <option value="capacity_desc">Capacity: high to low</option>
+        <option value="capacity_asc">Capacity: low to high</option>
+        <option value="price_desc">Price: high to low</option>
+        <option value="name">Name: A to Z</option>
+      </select>
+    </div>
+  </section>
+
+  <!-- SECTION: Ship Inventory -->
+  <section class="section-ships">
+    <div class="ships-header">
+      <p class="section-label">Ship Inventory</p>
+      <span class="count-line" id="countLine"></span>
+    </div>
+    <div class="ship-grid" id="shipGrid">
+      <div class="state-box">
+        <div class="spinner"></div>
+        <p>Fetching ship manifest...</p>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<script>
+let allShips = [];
+let activeFilter = 'all';
+
+// ── NORMALIZE ────────────────────────────────────────────────────────────────
+function normalizeShip(raw) {
+  const s = {};
+  s.id   = raw.id ?? raw.ship_id ?? raw.shipId ?? raw._id ?? ('SHIP-' + Math.random().toString(36).slice(2,7).toUpperCase());
+  s.name = raw.name ?? raw.ship_name ?? raw.shipName ?? raw.title ?? raw.vessel_name ?? 'Unknown Vessel';
+
+  const rawCap = raw.capacity ?? raw.Capacity ?? raw.ship_capacity ?? raw.maxCapacity ?? raw.max_capacity ?? raw.cargo_capacity ?? 0;
+  s.capacity = parseFloat(String(rawCap).replace(/[^0-9.]/g, '')) || 0;
+
+  const rawPrice = raw.price ?? raw.Price ?? raw.cost ?? raw.ship_price ?? raw.rental_price ?? raw.rentalPrice ?? raw.value ?? 0;
+  s.price = parseFloat(String(rawPrice).replace(/[^0-9.]/g, '')) || 0;
+
+  const rawStatus = raw.status ?? raw.ship_status ?? raw.condition ?? raw.State ?? raw.state ?? '';
+  s.status = String(rawStatus).toLowerCase().trim() || 'unknown';
+
+  s.origin = raw.origin ?? raw.home_planet ?? raw.homePlanet ?? raw.planet ?? raw.base ?? raw.home_base ?? 'Unknown';
+
+  const rawCrew = raw.crew ?? raw.crewSize ?? raw.crew_size ?? raw.crewCount ?? raw.crew_count ?? raw.members ?? null;
+  s.crew = parseInt(String(rawCrew).replace(/[^0-9]/g, '')) || 0;
+
+  const engine = raw.engine ?? raw.Engine ?? raw.propulsion ?? raw.propulsion_system ?? raw.propulsionSystem ?? raw.drive ?? {};
+  const rawCore =
+    raw.core_type     ?? raw.coreType     ??
+    engine?.core_type ?? engine?.coreType ??
+    engine?.type      ?? engine?.engine_type ?? engine?.engineType ??
+    engine?.core      ?? raw?.propulsion?.core_type ?? raw?.propulsion?.coreType ??
+    raw?.propulsion?.type ?? raw?.drive?.core_type ?? raw?.drive?.type ?? null;
+
+  s.coreType   = rawCore ? String(rawCore).toLowerCase().trim() : null;
+  s.engineName = engine?.name ?? engine?.model ?? engine?.label ?? null;
+  s.isPlasma   = s.coreType === 'plasma';
+  s.isCritical = s.capacity > 100 && s.isPlasma;
+  return s;
+}
+
+// ── HELPERS ──────────────────────────────────────────────────────────────────
+function esc(s) { return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+function fmt(n) { return n > 0 ? n.toLocaleString() : '—'; }
+
+function getCoreTag(ct) {
+  if (!ct) return '';
+  const cls = ct === 'plasma' ? 'tag-plasma' : ct.includes('ion') ? 'tag-ion' : ct.includes('warp') || ct.includes('hyper') ? 'tag-warp' : ct.includes('dark') ? 'tag-dark' : 'tag-other';
+  return `<span class="tag ${cls}">${esc(ct)}</span>`;
+}
+function getStatusTag(st) {
+  if (!st || st === 'unknown') return '';
+  const cls = (st === 'active' || st === 'operational') ? 'tag-active' : (st === 'docked' || st === 'maintenance' || st === 'standby') ? 'tag-docked' : 'tag-other';
+  return `<span class="tag ${cls}">${esc(st)}</span>`;
+}
+
+// Alert icon SVG (no emoji)
+const ALERT_SVG = `<svg viewBox="0 0 24 24"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>`;
+
+// ── RENDER ───────────────────────────────────────────────────────────────────
+function renderShips() {
+  const query = (document.getElementById('searchBox')?.value ?? '').toLowerCase().trim();
+  const sort  = document.getElementById('sortSel')?.value ?? 'critical';
+
+  let ships = allShips.filter(s => {
+    const ok = !query ||
+      s.name.toLowerCase().includes(query) ||
+      String(s.id).toLowerCase().includes(query) ||
+      (s.origin && String(s.origin).toLowerCase().includes(query)) ||
+      (s.coreType && s.coreType.includes(query)) ||
+      (s.status && s.status.includes(query));
+    if (!ok) return false;
+    if (activeFilter === 'critical') return s.isCritical;
+    if (activeFilter === 'plasma')   return s.isPlasma;
+    if (activeFilter === 'high')     return s.capacity > 100;
+    if (activeFilter === 'active')   return s.status === 'active' || s.status === 'operational';
+    return true;
+  });
+
+  ships = [...ships].sort((a, b) => {
+    if (sort === 'critical')      return b.isCritical - a.isCritical || b.capacity - a.capacity;
+    if (sort === 'capacity_desc') return b.capacity - a.capacity;
+    if (sort === 'capacity_asc')  return a.capacity - b.capacity;
+    if (sort === 'price_desc')    return b.price - a.price;
+    if (sort === 'name')          return a.name.localeCompare(b.name);
+    return 0;
+  });
+
+  document.getElementById('countLine').textContent = `Showing ${ships.length} of ${allShips.length} vessels`;
+
+  const grid = document.getElementById('shipGrid');
+  if (ships.length === 0) {
+    grid.innerHTML = `<div class="state-box">
+      <div class="state-icon"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" stroke="currentColor"><circle cx="12" cy="12" r="10"/><line x1="8" y1="12" x2="16" y2="12"/></svg></div>
+      <p>No ships match this filter.</p>
+    </div>`;
+    return;
+  }
+
+  grid.innerHTML = ships.map(s => {
+    const capPct = Math.min(100, (s.capacity / 250) * 100).toFixed(1);
+    const alertBadge = s.isCritical
+      ? `<div class="alert-badge">${ALERT_SVG} Critical</div>` : '';
+    const capBar = s.capacity > 0 ? `
+      <div class="cap-bar-wrap">
+        <div class="cap-bar-header">
+          <span>Capacity</span>
+          <span>${s.capacity.toLocaleString()} units${s.capacity > 100 ? ' — over limit' : ''}</span>
+        </div>
+        <div class="cap-bar-bg"><div class="cap-bar-fill ${s.capacity > 100 ? 'over' : ''}" style="width:${capPct}%"></div></div>
+      </div>` : '';
+
+    return `<div class="ship-card ${s.isCritical ? 'critical' : 'normal'}">
+      ${alertBadge}
+      <div class="ship-header">
+        <div class="ship-name">${esc(s.name)}</div>
+        <div class="ship-id">#${esc(String(s.id))}</div>
+      </div>
+      <div class="tags">${getCoreTag(s.coreType)}${getStatusTag(s.status)}</div>
+      <div class="stats-mini">
+        <div>
+          <div class="mini-label">Capacity</div>
+          <div class="mini-val ${s.capacity > 100 ? 'danger' : ''}">${fmt(s.capacity)}</div>
+        </div>
+        <div>
+          <div class="mini-label">Price</div>
+          <div class="mini-val">$${fmt(s.price)}</div>
+        </div>
+        <div>
+          <div class="mini-label">Origin</div>
+          <div class="mini-val" style="font-size:12px">${esc(String(s.origin).slice(0,20))}</div>
+        </div>
+        <div>
+          <div class="mini-label">Crew</div>
+          <div class="mini-val">${s.crew > 0 ? s.crew : '—'}</div>
+        </div>
+      </div>
+      ${capBar}
+    </div>`;
+  }).join('');
+}
+
+function setFilter(f, btn) {
+  activeFilter = f;
+  document.querySelectorAll('.pill').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  renderShips();
+}
+
+function updateStats(ships) {
+  document.getElementById('s-total').textContent    = ships.length;
+  document.getElementById('s-critical').textContent = ships.filter(s => s.isCritical).length;
+  const caps = ships.filter(s => s.capacity > 0).map(s => s.capacity);
+  document.getElementById('s-avg').textContent      = caps.length ? Math.round(caps.reduce((a,b)=>a+b,0)/caps.length) : '—';
+  document.getElementById('s-plasma').textContent   = ships.filter(s => s.isPlasma).length;
+  document.getElementById('s-active').textContent   = ships.filter(s => s.status === 'active' || s.status === 'operational').length;
+}
+
+// ── FETCH ────────────────────────────────────────────────────────────────────
+async function fetchShips() {
+  try {
+    const res = await fetch('https://task1-nsaic.vercel.app/api/ships');
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const raw = await res.json();
+    const arr = Array.isArray(raw) ? raw : (raw.ships ?? raw.data ?? raw.results ?? raw.vessels ?? Object.values(raw));
+    if (!Array.isArray(arr)) throw new Error('Unexpected response shape');
+    allShips = arr.map(normalizeShip);
+    document.getElementById('liveLabel').textContent = `Live — ${allShips.length} ships`;
+    updateStats(allShips);
+    renderShips();
+  } catch (err) {
+    console.warn('API fetch failed:', err);
+    document.getElementById('liveLabel').textContent = 'Demo mode';
+    document.getElementById('liveDot').classList.remove('pulse');
+    document.getElementById('liveDot').style.background = 'var(--amber)';
+    document.getElementById('demoBanner').style.display = 'block';
+    document.getElementById('shipGrid').innerHTML =
+      `<div class="state-box" style="text-align:left">
+        <div class="error-msg"><strong>API error:</strong> ${esc(err.message)}<br>
+        <small>CORS blocks cross-origin requests in browser. Works normally when deployed.</small></div>
+        <p>Loading demo data...</p>
+      </div>`;
+    setTimeout(loadDemo, 700);
+  }
+}
+
+// ── DEMO DATA ────────────────────────────────────────────────────────────────
+function loadDemo() {
+  const raw = [
+    { id:'VEGA-001', name:'Void Stalker',      capacity:180,  price:520000,  status:'active',          origin:'Kepler-22b',    crew:12, engine:{core_type:'plasma'} },
+    { id:'VEGA-002', ship_name:'Nebula Drifter',capacity:'75', Price:'210000',status:'docked',          homePlanet:'Mars Colony',crewSize:'8', engine:{coreType:'ion'} },
+    { id:'VEGA-003', name:'Dark Matter Raider', Capacity:220,  ship_price:890000, condition:'active',  home_planet:'Proxima-7', crew_count:20, propulsion:{core_type:'plasma'} },
+    { id:'VEGA-004', name:'Solar Wanderer',     capacity:'95', cost:'340000', status:'maintenance',     homePlanet:'Earth Orbital', crewCount:'6', engine:{type:'warp'} },
+    { shipId:'VEGA-005', name:'Ion Pulse Mk-IV',ship_capacity:130, price:610000, status:'active',       planet:'Titan Base',    crew:14, engine:{core_type:'ion'} },
+    { id:'VEGA-006', name:'Crimson Horizon',    capacity:'42', price:'98000', status:'docked',          origin:'Ganymede',      crew:5,  engine:{engineType:'warp'} },
+    { id:'VEGA-007', name:'Phantom Drift',      ship_capacity:165, rental_price:'730000', status:'active', origin:'Europa',   crew_size:'18', engine:{core_type:'plasma'} },
+    { _id:'VEGA-008', shipName:'Nova Blade',    capacity:'88', Price:290000,  state:'decommissioned',   homePlanet:'Ceres',     crewCount:7, propulsion:{coreType:'dark matter'} },
+    { id:'VEGA-009', name:'Helios Runner',      capacity:310,  cost:1200000,  status:'active',          origin:'Io',            crew:30, drive:{type:'plasma'} },
+    { id:'VEGA-010', name:'Stardust Courier',   capacity:'55', price:'150000',status:'active',          planet:'Callisto',      crew:'4', engine:{core_type:'warp'} },
+    { id:'VEGA-011', name:'Rift Bender',        capacity:205,  price:950000,  status:'active',          origin:'Titan',         crew:22, engine:{coreType:'plasma'} },
+    { id:'VEGA-012', name:'Eclipse Seeker',     capacity:'38', Price:'75000', status:'docked',          origin:'Deimos',        crew:'3' },
+  ];
+  allShips = raw.map(normalizeShip);
+  updateStats(allShips);
+  renderShips();
+}
+
+fetchShips();
+</script>
+</body>
+</html>
